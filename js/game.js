@@ -4,7 +4,7 @@
   const store = { get(k, d) { try { const v = localStorage.getItem('caoprocurado.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('caoprocurado.' + k, JSON.stringify(v)); } catch { } } };
   const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const cfg = { ctrl: store.get('ctrl', touch ? 'tilt' : 'swipe'), sens: store.get('sens', 1), gfx: store.get('gfx', 'alto'), best: store.get('best', 0), total: store.get('total', 0) };
+  const cfg = { gfx: store.get('gfx', 'alto'), best: store.get('best', 0), total: store.get('total', 0) };
   Snd.set(store.get('som', true));
 
   // ---------- cena ----------
@@ -110,41 +110,13 @@
   const toast = (m, ms = 1700) => { const e = $('toast'); e.textContent = m; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('in'), ms); };
   const show = id => { for (const p of ['menu', 'pause', 'over']) $(p).hidden = p !== id; $('hud').hidden = id === 'menu' || id === 'over'; };
   function paintCfg() {
-    document.querySelectorAll('[data-ctrl]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ctrl === cfg.ctrl));
-    document.querySelectorAll('[data-sens]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.sens === cfg.sens));
     document.querySelectorAll('[data-gfx]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gfx === cfg.gfx));
-    $('sensrow').hidden = cfg.ctrl !== 'tilt'; $('som').setAttribute('aria-pressed', Snd.isOn()); $('som').textContent = Snd.isOn() ? 'Ligado' : 'Desligado';
-    const tilt = cfg.ctrl === 'tilt';
-    $('how1').textContent = !touch ? 'Setas para os lados trocam de faixa' : tilt ? 'Incline o celular para trocar de faixa' : 'Arraste para os lados para trocar de faixa';
-    $('how2').textContent = touch ? 'Toque na tela para pular' : 'Seta para cima ou espaço para pular';
-    $('how3').textContent = touch ? 'Arraste para baixo para deslizar' : 'Seta para baixo para deslizar';
+    $('som').setAttribute('aria-pressed', Snd.isOn()); $('som').textContent = Snd.isOn() ? 'Ligado' : 'Desligado';
+    $('how1').textContent = touch ? 'Toque ou deslize para a esquerda ou direita para mudar de faixa' : 'Setas para os lados trocam de faixa';
+    $('how2').textContent = touch ? 'Deslize para cima para pular' : 'Seta para cima ou espaço para pular';
+    $('how3').textContent = touch ? 'Deslize para baixo para abaixar' : 'Seta para baixo para abaixar';
     $('best').textContent = cfg.best ? `Recorde: ${fmt(cfg.best)}` : 'Ele roubou um petisco. Agora a cidade toda está atrás.';
   }
-
-  // ---------- inclinação ----------
-  // Usa a direção "para cima" no sistema da tela: vale com o celular deitado ou em pé.
-  const tilt = { alive: false, roll: 0, zero: 0, lane: 1, perms: null, state: null };
-  addEventListener('deviceorientation', e => {
-    if (e.beta === null || e.gamma === null) return;
-    const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b);
-    const a = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
-    const r = a === 90 ? uy : a === 270 || a === -90 ? -uy : a === 180 ? ux : -ux;
-    const deg = Math.asin(clamp(r, -1, 1)) * 57.3;
-    if (!tilt.alive) tilt.roll = deg;
-    tilt.alive = true; tilt.roll += (deg - tilt.roll) * .55;
-    if (cfg.ctrl !== 'tilt') return;
-    const on = [15, 10, 6.5][cfg.sens], off = on * .55, v = tilt.roll - tilt.zero;
-    let l = tilt.lane;
-    if (v > on) l = 2; else if (v < -on) l = 0; else if (Math.abs(v) < off || (l === 2 && v < 0) || (l === 0 && v > 0)) l = 1;
-    if (l !== tilt.lane) { tilt.lane = l; if (S.mode === 'run') go(l); }
-  });
-  if (window.claude && claude.use) claude.use('permissions').then(async p => { tilt.perms = p; if (p) tilt.state = await p.state('motion'); }).catch(() => { });
-  async function askMotion() {
-    try { if (tilt.perms && tilt.state && !['granted', 'unavailable', 'denied'].includes(tilt.state)) { await tilt.perms.request(['motion']); tilt.state = await tilt.perms.state('motion'); } } catch { }
-    for (const E of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) try { if (E && E.requestPermission) await E.requestPermission(); } catch { }
-  }
-  const zero = () => { tilt.zero = clamp(tilt.roll, -12, 12); tilt.lane = 1; };
-  const usingTilt = () => cfg.ctrl === 'tilt' && tilt.alive;
 
   // ---------- comandos ----------
   function go(l) { l = clamp(l, 0, 2); if (l === S.want) return; S.want = l; S.lane = l; S.blocked = null; }
@@ -154,33 +126,30 @@
   let locking = false;
   async function start() {
     if (locking) return; locking = true; Snd.init();
-    if (cfg.ctrl === 'tilt' && !tilt.alive) { await askMotion(); await new Promise(r => setTimeout(r, 350)); }
-    locking = false; reset(); zero(); S.mode = 'run'; S.gap = 0; show(''); Snd.energy(1); Snd.bark();
+    locking = false; reset(); S.mode = 'run'; S.gap = 0; show(''); Snd.energy(1); Snd.bark();
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch { }
-    if (cfg.ctrl === 'tilt' && !tilt.alive) setTimeout(() => { if (!tilt.alive && S.mode === 'run') toast(touch ? 'Sem sensor aqui: arraste para os lados' : 'Use as setas do teclado', 3200); }, 700);
-    else toast('Pega esse cachorro!');
+    toast('Pega esse cachorro!');
   }
   function pause() { if (S.mode !== 'run') return; S.mode = 'pause'; show('pause'); $('ptitle').textContent = 'Pausa'; $('resume').textContent = 'Continuar'; $('tomenu').hidden = false; $('hud').hidden = true; paintCfg(); Snd.pause(true); }
-  async function resume() { if (S.mode === 'menu') { show('menu'); paintCfg(); return; } Snd.pause(false); if (cfg.ctrl === 'tilt' && !tilt.alive) await askMotion(); zero(); S.want = S.lane = 1; S.blocked = null; show(''); S.mode = 'run'; }
+  async function resume() { if (S.mode === 'menu') { show('menu'); paintCfg(); return; } Snd.pause(false); S.want = S.lane = 1; S.blocked = null; show(''); S.mode = 'run'; }
 
   $('play').onclick = $('again').onclick = start; $('resume').onclick = resume; $('pausebtn').onclick = pause;
   $('gear').onclick = () => { show('pause'); $('ptitle').textContent = 'Ajustes'; $('resume').textContent = 'Pronto'; $('tomenu').hidden = true; $('hud').hidden = true; paintCfg(); };
   $('tomenu').onclick = () => { reset(); S.mode = 'menu'; Snd.pause(false); Snd.energy(0); Snd.siren(0); show('menu'); paintCfg(); };
-  document.querySelectorAll('[data-ctrl]').forEach(b => b.onclick = () => { cfg.ctrl = b.dataset.ctrl; store.set('ctrl', cfg.ctrl); paintCfg(); });
-  document.querySelectorAll('[data-sens]').forEach(b => b.onclick = () => { cfg.sens = +b.dataset.sens; store.set('sens', cfg.sens); paintCfg(); });
   document.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => { cfg.gfx = b.dataset.gfx; store.set('gfx', cfg.gfx); gfx(); paintCfg(); });
   $('som').onclick = () => { Snd.set(!Snd.isOn()); store.set('som', Snd.isOn()); paintCfg(); };
   addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-  let ptr = null; const cv = $('c');
-  cv.addEventListener('pointerdown', e => { ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false }; });
+  // Toque curto: metade esquerda ou direita da tela. Arrasto: lados movem, cima pula, baixo abaixa.
+  const ptrs = new Map(), cv = $('c'), side = d => { if (S.mode === 'run') go(S.want + d); };
+  cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, done: false }); });
   addEventListener('pointermove', e => {
-    if (!ptr || ptr.done || e.pointerId !== ptr.id) return; const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return; ptr.done = true;
-    if (Math.abs(dy) > Math.abs(dx)) dy < 0 ? jump() : slide(); else if (!usingTilt() && S.mode === 'run') go(S.want + Math.sign(dx));
+    const p = ptrs.get(e.pointerId); if (!p || p.done) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return; p.done = true;
+    if (Math.abs(dy) > Math.abs(dx)) dy < 0 ? jump() : slide(); else side(Math.sign(dx));
   });
-  addEventListener('pointerup', e => { if (ptr && e.pointerId === ptr.id) { if (!ptr.done) jump(); ptr = null; } });
-  addEventListener('pointercancel', () => ptr = null);
+  addEventListener('pointerup', e => { const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId); if (!p.done) side(p.x < innerWidth / 2 ? -1 : 1); });
+  addEventListener('pointercancel', e => ptrs.delete(e.pointerId));
   addEventListener('keydown', e => {
     const k = e.key; if (S.mode === 'run') {
       const f = { ArrowLeft: () => go(S.want - 1), a: () => go(S.want - 1), ArrowRight: () => go(S.want + 1), d: () => go(S.want + 1), ArrowUp: jump, w: jump, ' ': jump, ArrowDown: slide, s: slide, Escape: pause, p: pause }[k];
@@ -315,5 +284,5 @@
   for (const n in TEX) renderer.initTexture(TEX[n]);
   renderer.compile(scene, cam);
   reset(); S.mode = 'menu'; paintCfg(); show('menu'); $('load').remove(); requestAnimationFrame(frame);
-  window.jogo = { S, obs, treats, step, tilt, cfg, start, end, go, jump, slide, draw: () => renderer.render(scene, cam), info: renderer.info, scene, cam };
+  window.jogo = { S, obs, treats, step, cfg, start, end, go, jump, slide, draw: () => renderer.render(scene, cam), info: renderer.info, scene, cam };
 }

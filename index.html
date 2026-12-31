@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cão Procurado</title>
-<meta name="claude:search" content="Jogo 3D de corrida sem fim para celular, no estilo Subway Surfers, com um shih tzu fugindo da carrocinha e da polícia numa cidade ensolarada de neon e palmeiras. Incline o celular para trocar de faixa, toque para pular e arraste para baixo para deslizar. Endless runner, dog game.">
+<meta name="claude:search" content="Jogo 3D de corrida sem fim para celular, no estilo Subway Surfers, com um shih tzu fugindo da carrocinha e da polícia numa cidade ensolarada de neon e palmeiras. Toque ou deslize para os lados para trocar de faixa, deslize para cima para pular e para baixo para abaixar. Endless runner, dog game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173a7a">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Passion+One:wght@700;900&display=swap" rel="stylesheet">
@@ -70,13 +70,11 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:14px;co
 
 <main id="menu" class="scr" hidden>
 <h1><span>Cão</span><span class="b">Procurado</span></h1>
-<div class="low"><div class="how"><p id="best"></p><ul><li><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(18 12 12)"/><path d="M3 9l-1.5 3L3 15M21 9l1.5 3L21 15"/></svg><span id="how1"></span></li><li><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span id="how2"></span></li><li><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg><span id="how3"></span></li></ul></div>
+<div class="low"><div class="how"><p id="best"></p><ul><li><svg viewBox="0 0 24 24"><path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg><span id="how1"></span></li><li><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span id="how2"></span></li><li><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg><span id="how3"></span></li></ul></div>
 <div class="row"><button id="play" class="go">Jogar</button><button id="gear" class="sq" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div></div>
 </main>
 
 <section id="pause" class="scr sheet" hidden><div class="card"><h2 id="ptitle">Pausa</h2>
-<div class="set"><span>Trocar de faixa</span><div class="seg"><button data-ctrl="tilt">Inclinando</button><button data-ctrl="swipe">Arrastando</button></div></div>
-<div class="set" id="sensrow"><span>Sensibilidade da inclinação</span><div class="seg"><button data-sens="0">Baixa</button><button data-sens="1">Média</button><button data-sens="2">Alta</button></div><p class="tip">Trave a rotação da tela do celular para ela não virar no meio da corrida.</p></div>
 <div class="set"><span>Gráficos</span><div class="seg"><button data-gfx="alto">Realistas</button><button data-gfx="leve">Leves</button></div></div>
 <div class="set"><span>Som</span><button id="som"></button></div>
 <div class="row"><button id="resume" class="go">Continuar</button><button id="tomenu" class="quiet">Início</button></div></div></section>
@@ -97,7 +95,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:14px;co
     await add('js/base.js');
     await loadTextures(p => say(`Carregando a cidade… ${Math.round(p * 100)}%`));
     await add('assets/modelos.js');
-    for (const f of ['dog', 'world', 'audio', 'game']) await add(`js/${f}.js`);
+    for (const f of ['dog', 'world', 'audio', 'game']) await add(`js/${f}.js?v=2`);
     if (!window.jogo) throw new Error('o jogo não iniciou');
   } catch (e) { say('Não consegui abrir o jogo. Confira a internet e recarregue a página.'); console.error(e); }
 })();

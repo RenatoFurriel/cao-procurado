@@ -6,6 +6,6 @@ Jogar: https://renatofurriel.github.io/cao-procurado/
 
 ## Controles
 
-- Incline o celular (ou arraste para os lados) para trocar de faixa
-- Toque para pular
-- Arraste para baixo para deslizar
+- Toque no lado esquerdo ou direito da tela, ou deslize para os lados, para trocar de faixa
+- Deslize para cima para pular
+- Deslize para baixo para abaixar
