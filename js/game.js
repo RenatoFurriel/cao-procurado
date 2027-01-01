@@ -19,7 +19,8 @@
   const sun = new T.DirectionalLight(0xffc590, 2.5); sun.position.set(22, 27, -34); sun.target.position.set(0, 0, -20); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 2.5;
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 32, bottom: -26, near: 1, far: 100 }); scene.add(sun, sun.target);
   const fill = new T.DirectionalLight(0xe6ecff, .55); fill.position.set(-3, 7, 9); scene.add(fill);
-  const street = makeStreet(scene), moveCity = makeScenery(scene);
+  const street = makeStreet(scene), city = makeScenery(scene, street), gate = makeGate(), home = makeHome(), rain = makeRain(); scene.add(gate, home, rain);
+  const hemi = scene.children.find(c => c.isHemisphereLight);
   const dog = makeDog(); scene.add(dog.root);
   const catcher = makeCatcher(); scene.add(catcher);
   const cop = makePolice(); cop.visible = false; scene.add(cop);
@@ -40,10 +41,23 @@
   function gfx() { const hi = cfg.gfx === 'alto'; sun.castShadow = hi; M.shadow.opacity = hi ? .5 : .75; dpr = Math.min(devicePixelRatio || 1, hi ? 2 : 1.25); renderer.setPixelRatio(dpr); size(); }
   gfx();
 
+  // ---------- clima e lugar ----------
+  let place = null, W = CLIMA.vila;
+  const dress = o => o.traverse(x => { for (const m of [].concat(x.material || [])) { const u = m.userData; if (m.envMapIntensity !== undefined) { if (u.e0 === undefined) u.e0 = m.envMapIntensity; m.envMapIntensity = u.e0 * W.env; } if (m.emissiveMap) m.emissiveIntensity = W.glow; } });
+  function setPlace(name) {
+    if (name === place) return; place = name; W = CLIMA[name]; city.set(name);
+    street.sky.material.color = col(W.sky); scene.background = new T.Color(W.fog); scene.fog.color = new T.Color(W.fog); scene.fog.near = W.near; scene.fog.far = W.far;
+    sun.color = new T.Color(W.sun); sun.intensity = W.si; hemi.intensity = W.hemi; fill.intensity = W.fill; renderer.toneMappingExposure = W.exp; M.pool.opacity = W.lamp; rain.visible = !!W.wet;
+    dress(scene); const a = street.part.asphalt[0].material; a.userData.c0 = a.userData.c0 || a.color.clone(); a.color.copy(a.userData.c0).multiplyScalar(W.wet ? .5 : 1); a.roughness = W.wet ? .42 : .92; a.normalScale.setScalar(W.wet ? .5 : 1.3); if (W.wet) a.envMapIntensity = .9;
+    const k = street.part.walk[0].material; k.roughness = W.wet ? .5 : 1;
+  }
+
   // ---------- estado ----------
-  const S = { mode: 'menu', t: 0 }; // menu | run | pause | dizzy | over
+  const S = { mode: 'menu', t: 0, ph: 0, F: FASES[0] }; // menu | map | story | run | pause | dizzy | over | win | fim
+  const prog = store.get('fases', FASES.map(() => 0)), open_ = () => { const i = prog.findIndex(m => !(m & 1)); return i < 0 ? FASES.length - 1 : i; }, done = () => prog.every(m => m & 1);
+  const free = () => S.F === LIVRE;
   const obs = [], treats = [], pool = {}, pickups = [];
-  const take = k => { const a = pool[k] || (pool[k] = []); let g = a.length > 3 ? a.splice(Math.floor(Math.random() * a.length), 1)[0] : null; if (!g) { g = KIND[k].make(); scene.add(g); } g.visible = true; g.rotation.set(0, 0, 0); return g; };
+  const take = k => { const a = pool[k] || (pool[k] = []); let g = a.length > 3 ? a.splice(Math.floor(Math.random() * a.length), 1)[0] : null; if (!g) { g = KIND[k].make(); dress(g); scene.add(g); } g.visible = true; g.rotation.set(0, 0, 0); return g; };
   const drop = o => { o.g.visible = false; pool[o.k].push(o.g); };
   function put(k, l, z, x = LANES[l]) { const d = KIND[k], g = take(k); g.position.set(x, 0, z); obs.push({ k, g, x, l, len: d.len, hw: d.hw, top: d.top, bot: d.bot || 0, ramp: d.ramp || 0, knock: d.knock, vz: d.vz || 0 }); return d.len; }
   const treatPool = [];
@@ -57,21 +71,22 @@
 
   // Cada fileira deixa sempre uma faixa (S.path) com passagem.
   function row(z) {
-    const d = S.dist - z, hard = clamp(d / 1600, 0, 1), n = S.rows++;
+    const F = S.F, d = S.dist - z, fr = free(), at = fr ? clamp(d / 1600, 0, 1) : d / F.goal, n = S.rows++;
+    const pol = fr ? (S.stars >= 3 ? .2 : 0) : F.pol, calmN = fr ? 4 : F.calm, on = fr ? (S.stars >= 2 ? .22 : 0) : F.on, shut = fr ? .5 + at * .42 : F.fill[0] + (F.fill[1] - F.fill[0]) * at;
     if (n > 0 && Math.random() < .75) S.path = clamp(S.path + pick([-1, 1]), 0, 2);
     const p = S.path, X = LANES[p]; let len = .4, pk;
-    if (n > 5 && S.stars >= 3 && Math.random() < .2) { // bloqueio policial
+    if (n > 3 && Math.random() < pol) { // bloqueio policial
       for (let l = 0; l < 3; l++) if (l !== p) put('police', l, z);
       if (Math.random() < .5) put(pk = 'cone', p, z); len = 2.4;
     } else {
-      const calm = n < 4;
-      pk = Math.random() < (calm ? .45 : .32) ? null : pick(calm ? ['cone', 'barrier'] : ['cone', 'barrier', 'bar', 'bar', 'hydrant', 'ramp']);
+      const calm = n < calmN;
+      pk = Math.random() < (calm ? .45 : .32) ? null : pick(calm ? ['cone', 'barrier'] : fr ? ['cone', 'barrier', 'bar', 'bar', 'hydrant', 'ramp'] : F.own);
       if (pk) len = Math.max(len, put(pk, p, pk === 'ramp' ? z - 3.6 : z));
       let came = false;
       for (let l = 0; l < 3; l++) {
-        if (l === p || Math.random() > .5 + hard * .42) continue;
-        let k = pick(calm ? ['car', 'cone', 'barrier'] : ['car', 'car', 'truck', 'truck', 'barrier', 'bar', 'hydrant']);
-        if (!came && !calm && S.stars >= 2 && Math.random() < .22) { k = 'oncoming'; came = true; }
+        if (l === p || Math.random() > shut) continue;
+        let k = pick(calm ? ['car', 'cone', 'barrier'] : fr ? ['car', 'car', 'truck', 'truck', 'barrier', 'bar', 'hydrant'] : F.side);
+        if (!came && !calm && Math.random() < on) { k = 'oncoming'; came = true; }
         len = Math.max(len, put(k, l, z));
       }
       if (came) S.extra = 13;
@@ -85,13 +100,16 @@
     return len + (pk === 'ramp' ? 3.6 : 0);
   }
   const DIST = 150;
-  function fill_() { while (S.next > -DIST) { S.extra = 0; const z = S.next, len = row(z); S.next = z - len - Math.max(14, S.speed * .92) - S.extra; if (S.extra) S.extra = 0; } }
+  function fill_() { while (S.next > -DIST && S.dist - S.next < S.F.goal - 42) { S.extra = 0; const z = S.next, len = row(z); S.next = z - len - Math.max(14, S.speed * .92) - S.extra; if (S.extra) S.extra = 0; } }
 
-  function reset() {
+  function reset(from = 0, empty) {
     obs.splice(0).forEach(drop); treats.splice(0).forEach(m => { m.visible = false; treatPool.push(m); }); pickups.splice(0).forEach(g => scene.remove(g));
-    Object.assign(S, { dist: 0, coins: 0, bonus: 0, speed: 13, stars: 1, lane: 1, want: 1, safe: 1, x: 0, y: 0, vy: 0, ground: 0, air: false, slide: 0, heat: 0, gap: 1, cape: 0, magnet: 0, combo: 0, comboT: 0, blocked: null, rows: 0, path: 1, next: -38, shake: 0, tl: 0, queue: 0, extra: 0, nextPick: null, turn: Math.PI });
-    dog.cape.visible = false; dizzy.visible = false; cop.visible = heli.visible = spot.visible = false; fill_(); hud(true);
+    Object.assign(S, { dist: from, coins: 0, falls: 0, cp: false, runT: 0, shot: null, cpData: null, coin0: 0, bonus: 0, speed: 13, stars: 1, lane: 1, want: 1, safe: 1, x: 0, y: 0, vy: 0, ground: 0, air: false, slide: 0, heat: 0, gap: 1, cape: 0, magnet: 0, combo: 0, comboT: 0, blocked: null, rows: 0, path: 1, next: -38, shake: 0, tl: 0, queue: 0, extra: 0, nextPick: null, turn: Math.PI });
+    S.v0 = free() ? 13 : S.F.v[0]; S.speed = S.v0; dizzy.visible = palito.visible = false; catcher.userData.net.visible = true; catcher.rotation.y = 0; cop.visible = heli.visible = spot.visible = false; if (!empty) fill_(); if (S.F.placa) gate.userData.say(S.F.placa); finish(); hud(true);
   }
+
+  const palito = mesh(G.treat, M.treat); palito.scale.setScalar(.42); scene.add(palito);
+  const finish = () => { const z = S.dist - S.F.goal, last = S.ph === FASES.length - 1; gate.visible = !free() && !last && z > -175; home.visible = !free() && last && z > -190; gate.position.z = z; home.position.z = z - 19; };
 
   // ---------- interface ----------
   const STAR = '<svg viewBox="0 0 24 24"><path d="M12 1.6l3.1 6.9 7.5.8-5.6 5 1.6 7.4L12 17.9l-6.6 3.8L7 14.3l-5.6-5 7.5-.8z"/></svg>';
@@ -101,21 +119,22 @@
   const fmt = n => Math.floor(n).toLocaleString('pt-BR');
   const score = () => Math.floor(S.dist + S.coins * 5 + S.bonus);
   function hud(force) {
-    txt('score', fmt(score())); txt('coins', fmt(S.coins));
+    const fr = free(); $('score').hidden = !fr; $('prog').hidden = fr; if (fr) txt('score', fmt(score())); else { const k = clamp(S.dist / S.F.goal, 0, 1); txt('plab', `Fase ${S.ph + 1}`); $('pfill').style.transform = `scaleX(${k})`; $('pdog').style.left = k * 100 + '%'; $('prog').classList.toggle('half', S.dist >= S.F.goal / 2); }
+    txt('coins', fr ? fmt(S.coins) : `${S.coins}/${S.F.petiscos}`);
     if (force || last.st !== S.stars) { last.st = S.stars; [...$('stars').children].forEach((e, i) => e.classList.toggle('on', i < S.stars)); $('stars').setAttribute('aria-label', S.stars + ' de 5 estrelas de procurado'); }
     const pw = S.cape > 0 ? ['Supertoalha', S.cape / 8] : S.magnet > 0 ? ['Ímã de petisco', S.magnet / 10] : null;
-    $('power').hidden = !pw; if (pw) { txt('pname', pw[0]); $('pbar').style.transform = `scaleX(${pw[1]})`; }
+    $('power').hidden = !pw; if (pw) { txt('pname', pw[0]); $('pbar').style.transform = `scaleX(${pw[1]})`; $('power').classList.toggle('ending', Math.max(S.cape, S.magnet) < 1.8); }
   }
   let toastT;
   const toast = (m, ms = 1700) => { const e = $('toast'); e.textContent = m; e.classList.remove('in'); void e.offsetWidth; e.classList.add('in'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('in'), ms); };
-  const show = id => { for (const p of ['menu', 'pause', 'over']) $(p).hidden = p !== id; $('hud').hidden = id === 'menu' || id === 'over'; };
+  const show = id => { for (const p of ['menu', 'pause', 'over', 'map', 'story', 'win', 'fim']) $(p).hidden = p !== id; $('hud').hidden = id !== ''; };
   function paintCfg() {
     document.querySelectorAll('[data-gfx]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gfx === cfg.gfx));
     $('som').setAttribute('aria-pressed', Snd.isOn()); $('som').textContent = Snd.isOn() ? 'Ligado' : 'Desligado';
     $('how1').textContent = touch ? 'Toque ou deslize para a esquerda ou direita para mudar de faixa' : 'Setas para os lados trocam de faixa';
     $('how2').textContent = touch ? 'Deslize para cima para pular' : 'Seta para cima ou espaço para pular';
     $('how3').textContent = touch ? 'Deslize para baixo para abaixar' : 'Seta para baixo para abaixar';
-    $('best').textContent = cfg.best ? `Recorde: ${fmt(cfg.best)}` : 'Ele roubou um petisco. Agora a cidade toda está atrás.';
+    $('best').textContent = done() ? 'Você zerou o jogo. Ele está em casa.' : prog[0] & 1 ? `Fase ${open_() + 1} de ${FASES.length}: ${FASES[open_()].lugar}` : 'Ele fugiu do banho. Agora a cidade toda está atrás.'; $('play').textContent = prog[0] & 1 && !done() ? 'Continuar' : 'Jogar';
   }
 
   // ---------- comandos ----------
@@ -124,18 +143,57 @@
   function slide() { if (S.mode !== 'run') return; if (S.air) S.vy = -17; else Snd.slide(); S.slide = .68; }
 
   let locking = false;
-  async function start() {
-    if (locking) return; locking = true; Snd.init();
-    locking = false; reset(); S.mode = 'run'; S.gap = 0; show(''); Snd.energy(1); Snd.bark();
+  // from: metro onde começa (0 ou o marco do meio da fase)
+  async function start(ph = S.ph, from = 0, keep) {
+    if (locking) return; locking = true; Snd.init(); locking = false;
+    S.ph = ph; S.F = ph < 0 ? LIVRE : FASES[ph]; setPlace(S.F.clima); reset(from); if (keep) Object.assign(S, keep); S.mode = 'run'; S.gap = 0; show(''); Snd.song(free() ? 'cancan' : MUS[ph]); Snd.rain(W.wet); Snd.bark();
     try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch { }
-    toast('Pega esse cachorro!');
+    toast(from ? 'De volta do marco!' : 'Pega esse cachorro!');
   }
+  const MUS = ['cancan', 'montanha', 'tell', 'quinta', 'valquirias'];
+
+  // ---------- mapa ----------
+  const OSSO = '<svg viewBox="0 0 32 20"><path d="M7 2a4 4 0 0 1 4 5h10a4 4 0 1 1 6 3 4 4 0 1 1-6 3H11a4 4 0 1 1-6-3 4 4 0 0 1 2-8z"/></svg>', META = F => ['Chegar ao fim', `Pegar ${F.petiscos} petiscos`, 'Sem tropeçar nem bater'];
+  const ossos = m => [1, 2, 4].map(b => `<i class="${m & b ? 'on' : ''}">${OSSO}</i>`).join('');
+  let sel = 0;
+  function pickNode(i) {
+    sel = i; const F = FASES[i], lock = i > open_(); document.querySelectorAll('.node').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    $('mname').textContent = F.nome; $('mplace').textContent = `Fase ${i + 1}, ${F.lugar}`; $('mtext').textContent = lock ? 'Vença a fase anterior para abrir o caminho.' : F.resumo;
+    $('mgoals').innerHTML = META(F).map((t, k) => `<li class="${prog[i] & (1 << k) ? 'on' : ''}">${OSSO}<span>${t}</span></li>`).join(''); $('mgo').disabled = lock; $('mgo').textContent = lock ? 'Fechada' : 'Correr';
+  }
+  function openMap(i = open_()) {
+    S.mode = 'map'; Snd.song('elise'); Snd.siren(0); Snd.rain(0); show('map'); const o = open_();
+    document.querySelectorAll('.node').forEach((b, k) => { b.classList.toggle('won', !!(prog[k] & 1)); b.classList.toggle('lock', k > o); b.querySelector('.bn').innerHTML = k > o ? '' : ossos(prog[k]); b.setAttribute('aria-label', `Fase ${k + 1}, ${FASES[k].lugar}${k > o ? ', fechada' : ''}`); });
+    const at = done() ? 5 : o, N = [[17, 87], [60, 82], [66, 54], [27, 34], [57, 17], [86, 11]][at]; $('mdog').style.left = N[0] + '%'; $('mdog').style.top = N[1] + '%';
+    $('mfree').hidden = !done(); $('mtot').textContent = `${prog.reduce((a, m) => a + (m & 1) + (m >> 1 & 1) + (m >> 2 & 1), 0)} de 15 ossos`; pickNode(i);
+  }
+  document.querySelectorAll('.node').forEach((b, k) => b.onclick = () => pickNode(k));
+
+  // ---------- cenas ----------
+  let tale = null;
+  function story(lines, ph, then, keep) {
+    S.ph = ph; S.F = FASES[ph]; if (!keep) { setPlace(S.F.clima); reset(0, true); } S.mode = 'story'; S.speed = 13; S.gap = 1; tale = { lines, i: -1, then }; show('story'); Snd.rain(W.wet * .6); nextLine();
+  }
+  function nextLine() { if (!tale) return; if (++tale.i >= tale.lines.length) return endTale(); const [shot, t] = tale.lines[tale.i]; S.shot = shot; S.cut = true; S.shotT = 0; $('sline').textContent = t; $('sline').classList.remove('in'); void $('sline').offsetWidth; $('sline').classList.add('in'); $('sdots').textContent = `${tale.i + 1} de ${tale.lines.length}`; if (shot === 'rosto' || shot === 'palito') Snd.bark(); }
+  function endTale() { const f = tale.then; tale = null; S.shot = null; f(); }
+  $('story').onclick = () => { if (S.shotT > .25) nextLine(); }; $('sskip').onclick = e => { e.stopPropagation(); if (tale) endTale(); };
+
+  async function play() { Snd.init(); if (!store.get('viu', false)) { Snd.song('elise'); story(ABERTURA, 0, () => { store.set('viu', true); openMap(0); }); } else openMap(); }
+  async function run_() { const i = sel; Snd.init(); if (i > open_()) return; Snd.song(MUS[i]); story(FASES[i].cena, i, () => start(i)); }
+
+  function win() {
+    const last = S.ph === FASES.length - 1, got = 1 | (S.coins >= S.F.petiscos ? 2 : 0) | (S.falls ? 0 : 4), before = prog[S.ph]; prog[S.ph] |= got; store.set('fases', prog); cfg.total += S.coins - S.coin0; store.set('total', cfg.total);
+    S.mode = 'win'; S.endT = 0; S.cape = S.magnet = 0; S.dec = S.speed * S.speed / (2 * (last ? 11 : 24)); $('toast').classList.remove('in'); Snd.siren(0); Snd.song(null); Snd.win(last); $('hud').hidden = true; for (let i = 0; i < 5; i++) burst(rnd(-3, 3), rnd(2, 5), rnd(-5, 1), pick(['#ffd23c', '#ff4f6d', '#6db6ff', '#fff4e2']), 9, 5);
+    $('wt').textContent = `Fase ${S.ph + 1} vencida`; $('ws').textContent = `${fmt(S.coins)} petiscos em ${Math.round(S.runT)} segundos`; $('wg').innerHTML = META(S.F).map((t, k) => `<li class="${got & (1 << k) ? 'on' : ''}">${OSSO}<span>${t}</span>${got & (1 << k) && !(before & (1 << k)) ? '<b>novo</b>' : ''}</li>`).join('');
+  }
+  function theEnd() { S.mode = 'fim'; const n = prog.reduce((a, m) => a + (m & 1) + (m >> 1 & 1) + (m >> 2 & 1), 0); $('fs').textContent = n === 15 ? 'Cinco fases, 15 ossos de 15. Não sobrou nada para provar.' : `Cinco fases vencidas e ${n} ossos de 15. Os que faltam continuam no mapa.`; $('ftot').textContent = fmt(cfg.total); show('fim'); }
   function pause() { if (S.mode !== 'run') return; S.mode = 'pause'; show('pause'); $('ptitle').textContent = 'Pausa'; $('resume').textContent = 'Continuar'; $('tomenu').hidden = false; $('hud').hidden = true; paintCfg(); Snd.pause(true); }
   async function resume() { if (S.mode === 'menu') { show('menu'); paintCfg(); return; } Snd.pause(false); S.want = S.lane = 1; S.blocked = null; show(''); S.mode = 'run'; }
 
-  $('play').onclick = $('again').onclick = start; $('resume').onclick = resume; $('pausebtn').onclick = pause;
+  $('play').onclick = play; $('again').onclick = () => S.cpData ? start(S.ph, S.F.goal / 2, { ...S.cpData }) : start(S.ph); $('mgo').onclick = run_; $('mback').onclick = () => toMenu(); $('mfree').onclick = () => start(-1); $('ovmap').onclick = () => openMap(Math.max(0, S.ph)); $('wgo').onclick = () => openMap(); $('fmap').onclick = () => openMap(); $('ffree').onclick = () => start(-1); $('resume').onclick = resume; $('pausebtn').onclick = pause;
   $('gear').onclick = () => { show('pause'); $('ptitle').textContent = 'Ajustes'; $('resume').textContent = 'Pronto'; $('tomenu').hidden = true; $('hud').hidden = true; paintCfg(); };
-  $('tomenu').onclick = () => { reset(); S.mode = 'menu'; Snd.pause(false); Snd.energy(0); Snd.siren(0); show('menu'); paintCfg(); };
+  function toMenu() { S.ph = 0; S.F = FASES[0]; setPlace('vila'); reset(0, true); S.mode = 'menu'; Snd.pause(false); Snd.song('elise'); Snd.siren(0); Snd.rain(0); show('menu'); paintCfg(); }
+  $('tomenu').onclick = () => { Snd.pause(false); openMap(Math.max(0, S.ph)); };
   document.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => { cfg.gfx = b.dataset.gfx; store.set('gfx', cfg.gfx); gfx(); paintCfg(); });
   $('som').onclick = () => { Snd.set(!Snd.isOn()); store.set('som', Snd.isOn()); paintCfg(); };
   addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -155,29 +213,34 @@
       const f = { ArrowLeft: () => go(S.want - 1), a: () => go(S.want - 1), ArrowRight: () => go(S.want + 1), d: () => go(S.want + 1), ArrowUp: jump, w: jump, ' ': jump, ArrowDown: slide, s: slide, Escape: pause, p: pause }[k];
       if (f) { e.preventDefault(); if (!e.repeat) f(); }
     } else if (k === 'Escape' && S.mode === 'pause') resume();
-    else if (k === 'Enter' && document.activeElement === document.body && (S.mode === 'menu' || S.mode === 'over') && $('pause').hidden) start();
+    else if (S.mode === 'story' && (k === 'Enter' || k === ' ' || k === 'ArrowRight') && !e.repeat) { if (document.activeElement !== $('sskip')) { e.preventDefault(); nextLine(); } }
+    else if (k === 'Enter' && document.activeElement === document.body && $('pause').hidden) { const b = { menu: 'play', map: 'mgo', over: 'again', win: 'wgo', fim: 'fmap' }[S.mode]; if (b && !$(b).closest('.scr').hidden) $(b).click(); }
   });
 
   // ---------- colisões ----------
   function fling(o) { o.fly = { x: (o.g.position.x - S.x) * 3 + rnd(-3, 3), y: rnd(7, 11), z: -S.speed * .9 - 6, r: rnd(3, 7) * pick([-1, 1]) }; burst(o.g.position.x, .8, -.6, pick(['#ffc21a', '#ff5a1f', '#fff3e0']), 10, 5); S.shake = .3; Snd.hit(); }
-  function stumble(msg) { S.shake = .45; Snd.hit(); if (S.heat > 0) return end('caught'); S.heat = 6; toast(msg); }
+  function stumble(msg) { S.falls++; S.shake = .45; Snd.hit(); if (S.heat > 0) return end('caught'); S.heat = 6; toast(msg); }
   function end(why) {
-    if (S.mode !== 'run') return; S.mode = 'dizzy'; $('toast').classList.remove('in'); S.why = why; S.endT = 0; S.shake = .8; S.cape = S.magnet = 0; dog.cape.visible = false; dizzy.visible = true; Snd.energy(0); Snd.siren(0); Snd.over(); burst(S.x, .9, -.7, '#ffe14d', 16, 5);
-    const sc = score(), rec = sc > cfg.best; cfg.total += S.coins; store.set('total', cfg.total); if (rec) { cfg.best = sc; store.set('best', sc); }
+    if (S.mode !== 'run') return; S.mode = 'dizzy'; $('toast').classList.remove('in'); S.why = why; S.endT = 0; S.shake = .8; S.cape = S.magnet = 0; dizzy.visible = true; Snd.song(null); Snd.siren(0); Snd.over(); burst(S.x, .9, -.7, '#ffe14d', 16, 5);
+    const fr = free(), sc = score(), rec = fr && sc > cfg.best; S.falls++; cfg.total += S.coins - (S.coin0 || 0); store.set('total', cfg.total); if (S.cpData) S.cpData.falls = S.falls; if (rec) { cfg.best = sc; store.set('best', sc); }
     $('ovt').textContent = why === 'caught' ? 'Foi pro banho' : 'Deu ruim';
     $('ovs').textContent = why === 'caught' ? 'A carrocinha alcançou. E ele odeia banho.' : 'Bateu de focinho. Já já ele levanta.';
-    $('ovscore').textContent = fmt(sc); $('ovrec').textContent = rec ? 'Novo recorde!' : `Recorde: ${fmt(cfg.best)}`;
+    $('ovscore').textContent = fr ? fmt(sc) : Math.floor(S.dist / S.F.goal * 100) + '%'; $('ovrec').textContent = !fr ? (S.cpData ? 'Você volta do marco, no meio da fase.' : 'da fase percorrida') : rec ? 'Novo recorde!' : `Recorde: ${fmt(cfg.best)}`; $('again').textContent = S.cpData ? 'Do marco' : 'De novo';
     $('ovd').textContent = fmt(S.dist) + ' m'; $('ovc').textContent = fmt(S.coins); $('ovtot').textContent = fmt(cfg.total);
   }
   const laneBlocked = l => obs.some(o => !o.fly && !o.knock && Math.abs(o.x - LANES[l]) < 1 && S.y < o.top - .4 && o.g.position.z > -2.2 && o.g.position.z < o.len + .8);
 
   function sim(dt) {
     const dz = S.speed * dt; S.dist += dz; S.next += dz; S.tl += dt;
-    const stars = 1 + [250, 650, 1200, 2000].filter(d => S.dist > d).length;
-    if (stars > S.stars) { S.stars = stars; Snd.star(); Snd.energy(1 + stars * .4); toast(['', '', 'A polícia entrou na perseguição', 'Bloqueios na avenida', 'Lá vem o helicóptero', 'Procurado pela cidade inteira'][stars], 2200); }
-    S.speed = Math.min(29, 13 + S.dist * .0065) + (S.cape > 0 ? 3 : 0);
+    S.runT += dt; const fr = free(), F = S.F, part_ = S.dist / F.goal;
+    const stars = fr ? 1 + [250, 650, 1200, 2000].filter(d => S.dist > d).length : F.star.reduce((a, [f, n]) => part_ >= f ? n : a, 1);
+    if (stars > S.stars) { const first = S.tl < .1; S.stars = stars; if (!first) { Snd.star(); toast(['', '', 'A polícia entrou na perseguição', 'Mais viaturas na rua', 'Lá vem o helicóptero', 'Procurado pela cidade inteira'][stars], 2200); } }
+    Snd.drive(fr ? clamp(S.dist / 2500, 0, 1) : part_);
+    S.speed = (fr ? Math.min(29, 13 + S.dist * .0065) : F.v[0] + (F.v[1] - F.v[0]) * part_) + (S.cape > 0 ? 3 : 0);
+    if (!fr && !S.cp && part_ >= .5) { S.cp = true; S.cpData = { coins: S.coins, falls: S.falls, runT: S.runT, cp: true, coin0: S.coins }; S.cpData.cpData = S.cpData; if (S.tl > 1) { toast('Marco! Metade do caminho', 2000); Snd.power(); } }
+    if (S.dist >= F.goal) return win();
     for (const k of ['heat', 'cape', 'magnet', 'slide', 'queue', 'comboT']) S[k] = Math.max(0, S[k] - dt);
-    if (!S.comboT) S.combo = 0; dog.cape.visible = S.cape > 0;
+    if (!S.comboT) S.combo = 0;
 
     if (S.blocked !== null && !laneBlocked(S.blocked)) { S.lane = S.blocked; S.blocked = null; }
     const tx = LANES[S.lane], mv = clamp(tx - S.x, -14.5 * dt, 14.5 * dt); S.x += mv; S.lean = (S.lean || 0) + (clamp(tx - S.x, -1, 1) - (S.lean || 0)) * Math.min(1, dt * 12);
@@ -226,55 +289,69 @@
       if (o.fly) { p.x += o.fly.x * dt; p.y += o.fly.y * dt; p.z += o.fly.z * dt; o.fly.y -= 20 * dt; o.g.rotation.x += o.fly.r * dt; o.g.rotation.z += o.fly.r * .6 * dt; }
       if (p.z - o.len > 9 || p.y < -6) { drop(o); obs.splice(i, 1); }
     }
-    fill_(); moveCity(dz); street.roll(dz);
+    fill_(); finish(); city.step(dz); street.roll(dz);
   }
 
   const V = (x, y, z) => new T.Vector3(x, y, z), camP = V(0, 1.2, 2.8), camL = V(0, 1, 0);
   function visuals(dt) {
-    const t = S.t, run = S.mode === 'run', menu = S.mode === 'menu', tall = cam.aspect < 1;
+    const t = S.t, run = S.mode === 'run', menu = S.mode === 'menu' || S.mode === 'map', tale_ = S.mode === 'story' || S.mode === 'fim', shot = S.mode === 'fim' ? 'casa' : S.shot, ended = tale_ && S.ph === 4 && S.dist > 10, tall = cam.aspect < 1;
     TIME.value = t; CURVE.value.x += ((menu ? 0 : Math.sin(S.dist * .0042) * .0009) - CURVE.value.x) * dt;
-    S.turn += ((menu ? Math.PI + Math.sin(t * .5) * .42 : S.mode === 'dizzy' || S.mode === 'over' ? Math.PI + .4 : 0) - S.turn) * Math.min(1, dt * 7);
+    S.turn += ((menu ? Math.PI + Math.sin(t * .5) * .42 : S.mode === 'dizzy' || S.mode === 'over' ? Math.PI + .4 : shot === 'rosto' ? Math.PI - .25 : shot === 'homem' ? 2.2 : 0) - S.turn) * Math.min(1, dt * 7);
     dog.root.position.set(S.x, S.y, 0); dog.root.rotation.y = S.turn;
-    dog.animate(dt, { mode: S.mode, speed: S.speed, y: S.y, vy: S.vy, ground: S.ground, air: S.air, slide: S.slide > 0, lean: S.lean || 0, t });
-    if (S.cape > 0 && S.cape < 1.6) dog.cape.visible = Math.sin(t * 24) > -.2;
+    const go_ = (tale_ && !ended && shot !== 'rosto') || (S.mode === 'win' && S.speed > 1.5); dog.animate(dt, { mode: run || go_ ? 'run' : tale_ || S.mode === 'win' ? 'menu' : S.mode, power: S.cape > 0, speed: S.speed, y: S.y, vy: S.vy, ground: S.ground, air: S.air, slide: S.slide > 0, lean: S.lean || 0, t });
     dizzy.position.set(S.x, S.y + 1.62, -.55); dizzy.rotation.y = t * 4;
 
     // carrocinha: perto depois de um tropeço, some se ele correr limpo
     if (run) S.gap = clamp(S.gap + dt * (S.heat > 0 ? -2.2 : S.tl < 2.4 ? -.5 : .4), 0, 1);
     else if (S.mode === 'dizzy') S.gap = Math.max(-.45, S.gap - dt * 1.5);
-    const cz = 2.3 + S.gap * 5; catcher.visible = !menu && S.gap < .95;
+    const cz = 2.3 + S.gap * 5; catcher.visible = !menu && !tale_ && S.mode !== 'win' && S.gap < .95;
     catcher.position.x += (S.x + (S.x > 1.2 ? -1 : 1) * (S.mode === 'dizzy' ? .75 : 1.3) - catcher.position.x) * Math.min(1, dt * 6); catcher.position.z = cz; catcher.position.y = 0;
     catcher.userData.pose(S.mode === 'dizzy' && S.gap <= -.4 ? 0 : t, S.gap < .2 ? 1 : 0);
 
-    const chase = S.stars >= 2 && !menu; if (chase && !cop.visible) { cop.visible = true; cop.position.set(-5.7, 0, 12); }
+    if (tale_) { // a câmera das cenas: o homem corre atrás ou, no final, entrega o palitinho
+      const near = ended && shot !== 'casa' || ended && tale && tale.i > 0 || S.mode === 'fim'; catcher.visible = shot === 'fuga' || near; palito.visible = ended && (shot === 'palito' || near && shot === 'casa');
+      if (near) { catcher.position.set(S.x + 1.15, 0, -.5); catcher.rotation.y = 1.25; catcher.userData.stand(t); palito.position.set(S.x + .02, .2, -1.35); palito.rotation.set(1.35, t * .6, 0); }
+      else if (shot === 'fuga') { catcher.position.set(1.1, 0, 3.1); catcher.rotation.y = 0; }
+      if (go_) { const dz = S.speed * dt; city.step(dz); street.roll(dz); }
+    } else palito.visible = false;
+    rain.material.uniforms.t.value = t; rain.material.uniforms.v.value = run ? S.speed * .05 : .2;
+    if (W.wet) { S.bolt = (S.bolt ?? 5) - dt; if (S.bolt < 0) { S.bolt = rnd(7, 13); Snd.thunder(); } hemi.intensity = W.hemi + (still ? 0 : Math.max(0, (S.flashT = Math.max(0, (S.bolt > 6.9 && !S.lit ? 1 : S.flashT || 0) - dt * 3))) * 1.1); S.lit = S.bolt > 6.9; }
+    const chase = tale_ ? shot === 'viatura' : S.stars >= 2 && !menu && S.mode !== 'win'; if (chase && !cop.visible) { cop.visible = true; cop.position.set(-5.7, 0, 12); }
     if (cop.visible) { const z = -10 + Math.sin(t * .45) * 4; cop.position.z += (z - cop.position.z) * dt; cop.position.x = -5.75 + Math.sin(t * 1.3) * .22; cop.rotation.y = Math.cos(t * 1.3) * -.05; cop.position.y = .15 + Math.abs(Math.sin(t * 11)) * .03; }
     const fl = Math.sin(t * 13) > 0, pol = g => { g.userData.r.visible = fl; g.userData.b.visible = !fl; }; pol(cop); obs.forEach(o => o.g.userData.pol && pol(o.g.userData.pol));
     $('flash').style.opacity = chase && run && !still ? .5 : 0;
-    const air = S.stars >= 4 && !menu; if (air && !heli.visible) { heli.visible = spot.visible = true; heli.position.set(9, 22, -30); }
+    if (!chase && (tale_ || S.mode === 'win')) cop.visible = false; else if (tale_) cop.position.z = -8;
+    const air = (S.stars >= 4 && !menu && !tale_ && S.mode !== 'win') || shot === 'heli'; if (!air) heli.visible = spot.visible = false; if (air && !heli.visible) { heli.visible = spot.visible = true; heli.position.set(9, 22, -30); }
     if (heli.visible) { heli.position.lerp(V(Math.sin(t * .6) * 3.2, 8.6 + Math.sin(t) * .5, -19), dt * .8); heli.rotation.set(.12, Math.PI + Math.sin(t * .6) * .2, Math.cos(t * .6) * .16); heli.userData.rot.rotation.y = t * 30; spot.position.x += (S.x + Math.sin(t * 1.7) * 1.3 - spot.position.x) * dt * 3; spot.position.z = -3 + Math.sin(t * 1.1) * 2; }
     if (run) Snd.siren(chase ? .5 + S.stars * .12 : 0);
 
     for (const m of parts) if (m.visible) { const u = m.userData; u.life -= dt; if (u.life <= 0) { m.visible = false; continue; } u.v.y -= 13 * dt; m.position.addScaledVector(u.v, dt); m.position.z += run ? S.speed * dt * .5 : 0; m.rotation.x += dt * 9; m.rotation.y += dt * 7; m.scale.setScalar(Math.min(1, u.life * 3)); }
 
     let P, L;
-    if (menu) { P = V(tall ? .15 : .3, 1.12, tall ? 2.95 : 2.7); L = V(tall ? 0 : -.6, tall ? .38 : .72, 0); }
+    const SH = { rosto: [.5, .95, 2.5, 0, .72, 0], fuga: [-2.5, 1.0, -3.3, .35, .75, .9], rua: [-1.5, 5.2, 7.2, .2, -1.6, -11], viatura: [-.9, 1.5, -2.2, -5.2, .7, -9], heli: [.6, 1.5, 4.6, 0, 6, -18], casa: [1.5, 1.7, tall ? 6.4 : 5.2, .1, tall ? 1.5 : 1.7, -6], homem: [-1.9, 1.35, -3.7, .55, .85, -.1], palito: [-.75, .85, -2.9, .15, .42, -.5] }[tale_ && shot];
+    if (SH) { const q = S.shotT = (S.shotT || 0) + dt, d = still ? 0 : Math.min(q, 8) * .05; P = V(SH[0] + d * .6, SH[1], SH[2] - d); L = V(SH[3], SH[4], SH[5]); if (S.cut) { camP.copy(P); camL.copy(L); S.cut = false; } }
+    else if (S.mode === 'win') { P = V(S.x - 1.2, 1.6, 4.3); L = V(S.x * .6 + .1, S.ph === 4 ? 1.35 : tall ? -1.5 : .6, -7); }
+    else if (menu) { P = V(tall ? .15 : .3, 1.12, tall ? 2.95 : 2.7); L = V(tall ? 0 : -.6, tall ? .38 : .72, 0); }
     else if (S.mode === 'dizzy' || S.mode === 'over') { P = V(S.x + 2.1, 2.2, -3.6 + (tall ? -.6 : 0)); L = V(S.x, tall ? .1 : .6, .6); P.set(S.x + 1.9, 2.6, tall ? 5.4 : 4.6); }
     else { P = V(S.x * .82, 3.45 + S.y * .55, tall ? 5.7 : 5.4); L = V(S.x * .9, 1.0 + S.y * .5, -7); }
     const k = Math.min(1, dt * (menu ? 4 : 6)); camP.lerp(P, k); if (run) camP.x += (P.x - camP.x) * Math.min(1, dt * 8); camL.lerp(L, k);
     S.shake = Math.max(0, S.shake - dt * 1.6); const sh = still ? 0 : S.shake * .28;
     cam.position.set(camP.x + rnd(-sh, sh), camP.y + rnd(-sh, sh), camP.z); cam.up.set(still ? 0 : (S.lean || 0) * .035, 1, 0); cam.lookAt(camL);
-    street.sky.position.set(cam.position.x, cam.position.y, cam.position.z); dog.detail(S.mode !== 'run');
+    street.sky.position.set(cam.position.x, cam.position.y, cam.position.z); dog.detail(!run);
   }
 
   function step(dt) {
     S.t += dt;
     if (S.mode === 'run') { const n = Math.max(1, Math.ceil(dt / .012)); for (let i = 0; i < n && S.mode === 'run'; i++) sim(dt / n); hud(); }
     else if (S.mode === 'dizzy') { S.endT += dt; if (S.y > S.ground) S.y = Math.max(S.ground, S.y - 7 * dt); if (S.endT > 1.7) { S.mode = 'over'; show('over'); $('again').focus({ preventScroll: true }); } }
+    else if (S.mode === 'win') { S.endT += dt; S.speed = Math.max(0, S.speed - S.dec * dt); const dz = S.speed * dt; S.dist += dz; finish(); city.step(dz); street.roll(dz); S.y = Math.max(0, S.y - 5 * dt); S.x += (0 - S.x) * Math.min(1, dt * 3); S.lean = 0;
+      for (let i = obs.length - 1; i >= 0; i--) { obs[i].g.position.z += dz; if (obs[i].g.position.z > 1) { drop(obs[i]); obs.splice(i, 1); } } for (const m of treats) m.position.z += dz;
+      if (S.endT > 2.4 && $('win').hidden && !tale) { if (S.ph === FASES.length - 1) { treats.forEach(m => m.visible = false); Snd.song('alegria'); S.y = 0; S.stars = 1; story(FINAL, 4, theEnd, true); } else { show('win'); $('wgo').focus({ preventScroll: true }); } } }
     visuals(dt);
   }
   let prev = 0, slow = 0;
   function frame(now) {
-    requestAnimationFrame(frame); const raw = (now - prev) / 1000; prev = now; if (S.mode === 'pause') return;
+    requestAnimationFrame(frame); const raw = (now - prev) / 1000; prev = now; if (S.mode === 'pause' || S.mode === 'map') return;
     step(Math.min(.05, raw)); renderer.render(scene, cam);
     slow = raw > .024 && raw < .2 ? slow + 1 : Math.max(0, slow - 1); // aparelho lento: baixa a resolução
     if (slow > 50) { slow = 0; if (dpr > 1.3) { dpr = Math.max(1.25, dpr - .35); renderer.setPixelRatio(dpr); size(); } else if (sun.castShadow) { sun.castShadow = false; M.shadow.opacity = .75; } }
@@ -282,7 +359,7 @@
   // Monta e envia tudo à placa de vídeo antes de abrir, para a corrida não engasgar.
   for (const k in KIND) { pool[k] = []; for (let i = 0; i < 4; i++) { const g = KIND[k].make(); g.visible = false; scene.add(g); pool[k].push(g); } }
   for (const n in TEX) renderer.initTexture(TEX[n]);
-  renderer.compile(scene, cam);
-  reset(); S.mode = 'menu'; paintCfg(); show('menu'); $('load').remove(); requestAnimationFrame(frame);
-  window.jogo = { S, obs, treats, step, cfg, start, end, go, jump, slide, draw: () => renderer.render(scene, cam), info: renderer.info, scene, cam };
+  for (const k of Object.keys(CLIMA).reverse()) { setPlace(k); renderer.compile(scene, cam); }
+  reset(0, true); S.mode = 'menu'; paintCfg(); show('menu'); $('load').remove(); requestAnimationFrame(frame);
+  window.jogo = { S, obs, treats, step, cfg, start, end, go, jump, slide, draw: () => renderer.render(scene, cam), info: renderer.info, scene, cam, prog, story, openMap, nextLine, setPlace, FASES };
 }

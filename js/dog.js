@@ -54,7 +54,7 @@ function makeDog() {
   const tail = new T.Group(); tail.position.set(0, .66, .42); const plume = furMesh('dTail', 24, 78, [0, -.95, .15]); tail.add(plume); rig.add(tail);
 
   const cg = new T.PlaneGeometry(.46, .82, 8, 14); cg.translate(0, -.41, 0); // a toalha azul da foto vira capa
-  const cape = mesh(cg, std({ color: col('#1d5aa8'), roughness: 1, side: T.DoubleSide, normalMap: TEX.walk_n })); cape.position.set(0, .80, -.2); cape.visible = false; rig.add(cape); const cape0 = cg.attributes.position.array.slice(0);
+  const cape = mesh(cg, std({ color: col('#1d5aa8'), emissive: col('#3f9bff'), emissiveIntensity: 0, roughness: 1, side: T.DoubleSide, normalMap: TEX.walk_n })); cape.position.set(0, .865, -.3); rig.add(cape); cape.userData.k = 0; const cape0 = cg.attributes.position.array.slice(0);
   const shadow = blob(.85, 1.35); root.add(shadow);
   const furs = [body, plume], D = { root, rig, head, tail, legs, ears, cape, shadow, phase: 0 };
   // cabeça e corpo perto da câmera pedem mais camadas do que na corrida
@@ -80,7 +80,8 @@ function makeDog() {
     const blink = s.mode === 'dizzy' ? .2 : (t % 3.7 < .1 ? .08 : 1); eyes.forEach(e => e.scale.y = .036 * blink); glints.forEach(g => g.visible = blink === 1);
     tongue.scale.y = .05 + Math.sin(t * 12) * .006;
     const w = run ? .35 + s.speed * .012 : .03; furs.forEach(f => f.userData.wind.value.set(Math.sin(t * 7) * .12, run ? .25 : 0, w));
-    if (cape.visible) { const a = cg.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const d = -cape0[i + 1]; a[i + 2] = Math.sin(d * 9 - t * 16 + cape0[i] * 3) * .08 * d; a[i] = cape0[i] * (1 + d * .45); } cg.attributes.position.needsUpdate = true; cg.computeVertexNormals(); cape.rotation.x = -1.28; }
+    if (cape.visible) { const a = cg.attributes.position.array; const u = cape.userData; u.k += ((s.power ? 1 : 0) - u.k) * Math.min(1, dt * 8); const amp = (run ? .07 : .012) + u.k * .03; for (let i = 0; i < a.length; i += 3) { const d = -cape0[i + 1], x = cape0[i]; a[i + 2] = Math.sin(d * 9 - t * (run ? 16 : 3) + x * 3) * amp * d - x * x * (1.1 - d * .5); a[i] = x * (1 + d * (.2 + u.k * .5)); a[i + 1] = -d * (.72 + u.k * .5); }
+      cape.material.emissiveIntensity = u.k * .22; cg.attributes.position.needsUpdate = true; cg.computeVertexNormals(); cape.rotation.x = -(Math.PI / 2 - .1) + (run ? .04 : 0); }
     shadow.position.y = .014 + s.ground - s.y; const sh = clamp(1 - (s.y - s.ground) * .22, .4, 1); shadow.scale.set(sh, sh, 1);
   };
   return D;

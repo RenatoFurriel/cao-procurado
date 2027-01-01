@@ -1,6 +1,6 @@
 # Cão Procurado
 
-Jogo 3D de corrida para celular. Um shih tzu foge da carrocinha e da polícia pela cidade.
+Jogo 3D de corrida para celular, com história, mapa e cinco fases. Um shih tzu foge do banho e atravessa a cidade até chegar em casa.
 
 Jogar: https://renatofurriel.github.io/cao-procurado/
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cão Procurado</title>
-<meta name="claude:search" content="Jogo 3D de corrida sem fim para celular, no estilo Subway Surfers, com um shih tzu fugindo da carrocinha e da polícia numa cidade ensolarada de neon e palmeiras. Toque ou deslize para os lados para trocar de faixa, deslize para cima para pular e para baixo para abaixar. Endless runner, dog game.">
+<meta name="claude:search" content="Jogo 3D de corrida para celular, no estilo Subway Surfers, com história, mapa e cinco fases: um shih tzu foge do banho e atravessa a cidade até chegar em casa. Toque ou deslize para os lados para trocar de faixa, deslize para cima para pular e para baixo para abaixar. Endless runner, dog game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173a7a">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Passion+One:wght@700;900&display=swap" rel="stylesheet">
@@ -56,16 +56,40 @@ h2{font-size:clamp(60px,18vw,92px)}
 dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:14px;color:#e9d7ee}dd{font-size:24px;font-weight:700}
 .quiet{background:#46305c;border-radius:14px;padding:0 20px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#173a7a;font-size:20px;text-align:center;padding:24px;z-index:9}
-@media(min-aspect-ratio:1/1){h1{font-size:clamp(64px,17vh,150px)}#over{align-items:flex-start;padding-left:7vw}.scr#menu{padding-left:5vw}}
+#prog{width:190px;margin-top:3px}#prog b{display:block;position:relative;height:14px;background:var(--ink);border-radius:7px;padding:3px;margin-top:9px}
+#pfill{display:block;height:100%;background:var(--sun);border-radius:4px;transform-origin:0 0}#prog b::after{content:"";position:absolute;left:50%;top:-3px;width:5px;height:20px;margin-left:-2px;border-radius:2px;background:#a58bb5;border:1px solid var(--ink)}#prog.half b::after{background:#7be08a}
+#pdog{position:absolute;top:-9px;width:32px;height:32px;margin-left:-16px;z-index:1}#plab{font-size:20px;font-weight:700}
+#power.ending{animation:warn .36s steps(2) infinite}@keyframes warn{50%{color:var(--coral)}}#power.ending #pbar{background:var(--coral)}
+#story{justify-content:flex-end;pointer-events:auto;cursor:pointer;padding:0}
+#story::before,#story .cap{background:#120a1a}#story::before{content:"";position:absolute;inset:0 0 auto;height:calc(64px + var(--t))}
+.cap{padding:22px 24px calc(20px + var(--b));min-height:196px;display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+#sline{font-size:clamp(23px,6.3vw,31px);line-height:1.22;font-weight:700;max-width:26em;text-wrap:pretty}#sline.in{animation:up .45s}@keyframes up{from{opacity:0;transform:translateY(14px)}}
+.cap div{display:flex;justify-content:space-between;align-items:center;color:#cdbbd6;font-size:16px}#sskip{position:absolute;right:12px;top:calc(8px + var(--t));padding:0 16px;color:#e9d7ee}
+#map{background:#241433;pointer-events:auto;padding:calc(10px + var(--t)) 0 0;gap:8px;align-items:center}
+.mh{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;padding:0 14px}.mh button{width:48px;height:48px;border-radius:12px;background:#46305c;display:grid;place-items:center}.mh svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.mh h2{font-size:34px;line-height:1}
+#mtot{font-size:16px;color:#ffd9a0;min-width:48px;text-align:right}
+.mw{flex:1;min-height:0;width:100%;display:grid;place-items:center}.mp{position:relative;aspect-ratio:360/400;height:100%;max-width:100%;max-height:100%}.mp>svg{position:absolute;inset:0;width:100%;height:100%;border-radius:14px}
+.node{position:absolute;width:60px;height:60px;margin:-30px 0 0 -30px;display:grid;place-items:center;font:900 27px/1 "Passion One",Impact,sans-serif;color:var(--ink);padding:3px 0 0}
+.node::before{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--sun);border:4px solid var(--ink);z-index:-1}.node{z-index:1}.node.won::before{background:#7be08a}.node.lock{color:#6b5a78}.node.lock::before{background:#c9bccb}
+.node[aria-pressed=true]::before{inset:4px;box-shadow:0 0 0 4px #fff}
+.bn{position:absolute;top:52px;left:50%;transform:translateX(-50%);display:flex;gap:1px}.bn svg{width:19px;height:12px;display:block;fill:#fff4e2;stroke:var(--ink);stroke-width:2.6;opacity:.55}.bn .on svg{fill:var(--sun);opacity:1}
+#mdog{position:absolute;width:52px;height:52px;margin:-66px 0 0 -26px;z-index:2;pointer-events:none;animation:hop .9s ease-in-out infinite alternate}@keyframes hop{to{transform:translateY(-7px)}}
+.mc{width:100%;max-width:560px;background:var(--paper);color:var(--ink);border-radius:22px 22px 0 0;padding:16px 20px calc(18px + var(--b));display:grid;gap:9px}
+.mc h3{font:900 36px/.9 "Passion One",Impact,sans-serif}.mc .row{margin-top:4px}#mplace{color:#7a3d8a;font-weight:700}
+.goals{list-style:none;padding:0;display:grid;gap:5px}.goals li{display:flex;align-items:center;gap:10px}.goals svg{width:30px;height:19px;flex:none;fill:transparent;stroke:currentColor;stroke-width:2;opacity:.45}.goals .on svg{fill:var(--sun);stroke:var(--ink);opacity:1}.goals b{color:#7be08a}
+.mc .go:disabled{background:#cfc1cf;color:#6b5a78;box-shadow:none}.mc .quiet,.card .quiet{color:var(--paper)}
+#win,#fim{justify-content:flex-end;align-items:center;background:linear-gradient(transparent 18%,rgba(36,20,51,.92) 58%);pointer-events:auto}#win h2,#fim h2{font-size:clamp(48px,14vw,80px);color:var(--sun);-webkit-text-stroke:11px var(--ink);paint-order:stroke fill;transform:rotate(-3deg);animation:tin .35s;margin-bottom:12px;white-space:nowrap}#win h2{font-size:clamp(40px,11.5vw,72px)}#win .goals{font-size:19px}#win .goals svg{width:40px;height:25px}#win .on svg,#fim .on svg{stroke:var(--ink)}
+@media(min-aspect-ratio:1/1){#map{display:grid;grid-template:auto 1fr/1fr minmax(300px,400px);padding:calc(10px + var(--t)) 16px 10px}.mh{grid-column:1/3;max-width:none}.mw{align-self:stretch}.mc{border-radius:18px;align-self:center;gap:6px;padding:12px 18px 16px}.mc h3{font-size:30px}.mc .go{min-height:52px}#story::before{display:none}#sline{font-size:clamp(20px,2.6vw,27px)}#win,#fim{align-items:flex-start;padding-left:7vw}.cap{min-height:0;padding-top:14px;gap:8px}h1{font-size:clamp(64px,17vh,150px)}#over{align-items:flex-start;padding-left:7vw}.scr#menu{padding-left:5vw}}
 @media(max-height:520px){.how{display:none}.card{gap:8px}h2{font-size:48px}.big{font-size:52px}.sheet{overflow:auto}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}#flash::after{animation:none}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="cara" viewBox="0 0 64 64"><g stroke="#241433" stroke-width="3" stroke-linejoin="round"><path d="M14 18C3 22 2 42 9 52c7 3 11-4 11-12zM50 18c11 4 12 24 5 34-7 3-11-4-11-12z" fill="#7a4a2c"/><path d="M32 7c16 0 23 11 22 25-1 15-10 25-22 25S11 47 10 32C9 18 16 7 32 7z" fill="#cf9a62"/></g><path d="M28 9h8l2 20c12 1 13 8 10 15-3 8-9 12-16 12s-13-4-16-12c-3-7-2-14 10-15z" fill="#fff6e8"/><circle cx="20.500" cy="30" r="4.600" fill="#241433"/><circle cx="43.500" cy="30" r="4.600" fill="#241433"/><circle cx="22" cy="28.500" r="1.500" fill="#fff"/><circle cx="45" cy="28.500" r="1.500" fill="#fff"/><path d="M27 36h10c0 4-3 6-5 6s-5-2-5-6z" fill="#241433"/><path d="M32 42v4m-6 1c2 2 5 1 6-1 1 2 4 3 6 1" fill="none" stroke="#241433" stroke-width="2" stroke-linecap="round"/></symbol></svg>
 <canvas id="c" aria-label="Jogo: um shih tzu corre pela cidade"></canvas>
 <div id="flash"></div>
 <div id="hud" hidden><div class="top"><button id="pausebtn" aria-label="Pausar"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-<div class="rt"><div id="stars" role="img"></div><div id="score">0</div><div class="ct"><i></i><span id="coins">0</span></div><div id="power" hidden><span id="pname"></span><b><span id="pbar"></span></b></div></div></div></div>
+<div class="rt"><div id="stars" role="img"></div><div id="score">0</div><div id="prog" hidden><span id="plab"></span><b><span id="pfill"></span><svg id="pdog" viewBox="0 0 64 64"><use href="#cara"/></svg></b></div><div class="ct"><i></i><span id="coins">0</span></div><div id="power" hidden><span id="pname"></span><b><span id="pbar"></span></b></div></div></div></div>
 <div id="toast" role="status"></div>
 
 <main id="menu" class="scr" hidden>
@@ -74,14 +98,34 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:14px;co
 <div class="row"><button id="play" class="go">Jogar</button><button id="gear" class="sq" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div></div>
 </main>
 
+<section id="map" class="scr" hidden><div class="mh"><button id="mback" aria-label="Voltar ao início"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Mapa da fuga</h2><span id="mtot"></span></div>
+<div class="mw"><div class="mp"><svg viewBox="0 0 360 400" aria-hidden="true"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="0"><stop offset=".25" stop-color="#8b93ab"/><stop offset=".62" stop-color="#3d4677"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="0"><stop offset=".3" stop-color="#f6e0b6"/><stop offset=".75" stop-color="#efc27f"/></linearGradient></defs>
+<rect width="360" height="400" fill="#3f9fb5"/><path d="M0 0H360V150C300 172 250 150 196 166C130 186 70 168 0 186Z" fill="url(#g1)"/><path d="M0 400V262C60 244 120 272 190 262C250 250 300 276 360 256V400Z" fill="url(#g2)"/>
+<path d="M0 262C60 244 120 272 190 262C250 250 300 276 360 256M0 186C70 168 130 186 196 166C250 150 300 172 360 150" fill="none" stroke="#fff4e2" stroke-width="4" opacity=".7"/>
+<g fill="none" stroke="#a9dbe2" stroke-width="2.500" stroke-linecap="round"><path d="M30 214q7-6 14 0t14 0M96 232q7-6 14 0t14 0M300 196q7-6 14 0t14 0M286 232q7-6 14 0t14 0M140 204q7-6 14 0t14 0"/></g>
+<rect x="8" y="8" width="22" height="18" rx="3" fill="#9aa2b8"/><rect x="37" y="8" width="22" height="18" rx="3" fill="#6a7390"/><rect x="66" y="8" width="28" height="18" rx="3" fill="#9aa2b8"/><rect x="101" y="8" width="22" height="18" rx="3" fill="#767f9b"/><rect x="130" y="8" width="22" height="18" rx="3" fill="#767f9b"/><rect x="159" y="8" width="28" height="18" rx="3" fill="#6a7390"/><rect x="8" y="34" width="28" height="18" rx="3" fill="#767f9b"/><rect x="43" y="34" width="22" height="18" rx="3" fill="#6a7390"/><rect x="8" y="60" width="22" height="18" rx="3" fill="#9aa2b8"/><rect x="37" y="60" width="22" height="18" rx="3" fill="#767f9b"/><rect x="66" y="60" width="34" height="18" rx="3" fill="#9aa2b8"/><rect x="8" y="86" width="28" height="18" rx="3" fill="#9aa2b8"/><rect x="43" y="86" width="34" height="18" rx="3" fill="#6a7390"/><rect x="8" y="112" width="34" height="18" rx="3" fill="#9aa2b8"/><rect x="148" y="112" width="22" height="18" rx="3" fill="#9aa2b8"/><rect x="177" y="112" width="28" height="18" rx="3" fill="#767f9b"/><rect x="8" y="138" width="34" height="18" rx="3" fill="#9aa2b8"/><rect x="200" y="8" width="28" height="18" rx="3" fill="#2b335e"/><rect x="235" y="8" width="22" height="18" rx="3" fill="#4a5488"/><rect x="241" y="86" width="28" height="18" rx="3" fill="#2b335e"/><rect x="276" y="86" width="34" height="18" rx="3" fill="#2b335e"/><rect x="317" y="86" width="28" height="18" rx="3" fill="#2b335e"/><rect x="200" y="112" width="28" height="18" rx="3" fill="#333c6b"/><rect x="235" y="112" width="34" height="18" rx="3" fill="#333c6b"/><rect x="276" y="112" width="22" height="18" rx="3" fill="#4a5488"/><rect x="305" y="112" width="22" height="18" rx="3" fill="#2b335e"/><rect x="334" y="112" width="34" height="18" rx="3" fill="#4a5488"/><rect x="200" y="138" width="28" height="18" rx="3" fill="#333c6b"/><rect x="235" y="138" width="28" height="18" rx="3" fill="#4a5488"/><rect x="270" y="138" width="34" height="18" rx="3" fill="#2b335e"/><rect x="311" y="138" width="28" height="18" rx="3" fill="#2b335e"/><rect x="346" y="138" width="34" height="18" rx="3" fill="#333c6b"/><rect x="72" y="278" width="22" height="18" rx="3" fill="#e9c48c"/><rect x="101" y="278" width="28" height="18" rx="3" fill="#e9c48c"/><rect x="136" y="278" width="22" height="18" rx="3" fill="#f3cf9f"/><rect x="165" y="278" width="22" height="18" rx="3" fill="#f3cf9f"/><rect x="101" y="304" width="28" height="18" rx="3" fill="#f0a77c"/><rect x="136" y="304" width="28" height="18" rx="3" fill="#f3cf9f"/><rect x="8" y="382" width="34" height="18" rx="3" fill="#e9c48c"/><rect x="49" y="382" width="28" height="18" rx="3" fill="#f3cf9f"/><rect x="84" y="382" width="22" height="18" rx="3" fill="#f3cf9f"/><rect x="113" y="382" width="28" height="18" rx="3" fill="#e9c48c"/><rect x="148" y="382" width="28" height="18" rx="3" fill="#f0a77c"/><rect x="330" y="310" width="28" height="18" rx="3" fill="#dba559"/><rect x="341" y="336" width="22" height="18" rx="3" fill="#cf9347"/><rect x="190" y="362" width="22" height="18" rx="3" fill="#cf9347"/><rect x="219" y="362" width="34" height="18" rx="3" fill="#dba559"/><rect x="260" y="362" width="34" height="18" rx="3" fill="#dba559"/><rect x="301" y="362" width="34" height="18" rx="3" fill="#e6b672"/><rect x="342" y="362" width="34" height="18" rx="3" fill="#dba559"/><rect x="190" y="388" width="28" height="18" rx="3" fill="#dba559"/><rect x="225" y="388" width="22" height="18" rx="3" fill="#cf9347"/><rect x="254" y="388" width="28" height="18" rx="3" fill="#e6b672"/><rect x="289" y="388" width="34" height="18" rx="3" fill="#dba559"/><rect x="330" y="388" width="28" height="18" rx="3" fill="#dba559"/>
+<path d="M61 348C110 372 168 352 216 328C262 304 262 262 238 216C214 168 150 176 97 136C78 96 150 84 205 68C250 54 276 62 310 44" fill="none" stroke="#241433" stroke-width="17" stroke-linecap="round"/><path d="M61 348C110 372 168 352 216 328C262 304 262 262 238 216C214 168 150 176 97 136C78 96 150 84 205 68C250 54 276 62 310 44" fill="none" stroke="#fff4e2" stroke-width="10" stroke-linecap="round"/><path d="M61 348C110 372 168 352 216 328C262 304 262 262 238 216C214 168 150 176 97 136C78 96 150 84 205 68C250 54 276 62 310 44" fill="none" stroke="#ff4f6d" stroke-width="3.500" stroke-linecap="round" stroke-dasharray="2 10"/>
+<g stroke="#241433" stroke-width="3"><path d="M247 168v92M221 158v92" stroke="#b8442d" stroke-width="7"/><path d="M247 170l22 62M247 170l-4 78M221 160l-28 52M221 160l6 76" fill="none" stroke="#fff4e2" stroke-width="1.600"/></g>
+<g stroke="#241433" stroke-width="2.500" stroke-linejoin="round"><rect x="16" y="288" width="42" height="28" fill="#fff4e2"/><path d="M12 288h50l-5-12H17z" fill="#ff4f6d"/><rect x="32" y="298" width="11" height="18" fill="#4c86c9"/>
+<path d="M286 352v-62M270 290h48M286 278l-14 12M286 278l28 12M310 290v20" fill="none" stroke-width="7"/><path d="M286 352v-62M270 290h48M286 278l-14 12M286 278l28 12M310 290v20" fill="none" stroke="#ffb01f" stroke-width="3.500"/><rect x="302" y="310" width="16" height="11" fill="#d9773a"/>
+<path d="M112 66a11 11 0 0 1 3-21 15 15 0 0 1 28-3 12 12 0 0 1 5 24z" fill="#e8ecf3"/><path d="M118 74l-4 9M130 74l-4 9M142 74l-4 9" stroke="#bfe0ff" stroke-width="3.500" stroke-linecap="round"/>
+<path d="M294 46h34v24h-34z" fill="#ffd9a0"/><path d="M288 48l23-20 23 20z" fill="#ff4f6d"/><rect x="306" y="54" width="10" height="16" fill="#ffd23c"/></g><path d="M340 12a10 10 0 1 0 10 14 8 8 0 0 1-10-14z" fill="#fff4e2"/></svg><button class="node" style="left:17%;top:87%">1<span class="bn"></span></button><button class="node" style="left:60%;top:82%">2<span class="bn"></span></button><button class="node" style="left:66%;top:54%">3<span class="bn"></span></button><button class="node" style="left:27%;top:34%">4<span class="bn"></span></button><button class="node" style="left:57%;top:17%">5<span class="bn"></span></button><svg id="mdog" viewBox="0 0 64 64" aria-hidden="true"><use href="#cara"/></svg></div></div>
+<div class="mc"><div><p id="mplace"></p><h3 id="mname"></h3></div><p id="mtext"></p><ul id="mgoals" class="goals"></ul><div class="row"><button id="mgo" class="go">Correr</button><button id="mfree" class="quiet" hidden>Corrida livre</button></div></div></section>
+
+<section id="story" class="scr" hidden><button id="sskip">Pular</button><div class="cap"><p id="sline" aria-live="polite"></p><div><span id="sdots"></span><span>Toque para seguir</span></div></div></section>
+
+<section id="win" class="scr" hidden><div class="card"><div><h2 id="wt"></h2><p id="ws"></p></div><ul id="wg" class="goals"></ul><div class="row"><button id="wgo" class="go">Ver o mapa</button></div></div></section>
+
+<section id="fim" class="scr" hidden><div class="card"><div><h2>Em casa</h2><p id="fs"></p></div><p>Petiscos guardados na fuga: <b id="ftot"></b></p><p class="tip">A Corrida livre está aberta: sem linha de chegada, só recorde.</p><div class="row"><button id="fmap" class="go">Mapa</button><button id="ffree" class="quiet">Corrida livre</button></div></div></section>
+
 <section id="pause" class="scr sheet" hidden><div class="card"><h2 id="ptitle">Pausa</h2>
 <div class="set"><span>Gráficos</span><div class="seg"><button data-gfx="alto">Realistas</button><button data-gfx="leve">Leves</button></div></div>
 <div class="set"><span>Som</span><button id="som"></button></div>
-<div class="row"><button id="resume" class="go">Continuar</button><button id="tomenu" class="quiet">Início</button></div></div></section>
+<div class="row"><button id="resume" class="go">Continuar</button><button id="tomenu" class="quiet">Mapa</button></div></div></section>
 
 <section id="over" class="scr" hidden><div class="card"><div><h2 id="ovt"></h2><p id="ovs"></p></div><div><div class="big" id="ovscore"></div><p id="ovrec"></p></div>
 <dl><div><dt>Distância</dt><dd id="ovd"></dd></div><div><dt>Petiscos</dt><dd id="ovc"></dd></div><div><dt>Total guardado</dt><dd id="ovtot"></dd></div></dl>
-<div class="row"><button id="again" class="go">De novo</button></div></div></section>
+<div class="row"><button id="again" class="go">De novo</button><button id="ovmap" class="quiet">Mapa</button></div></div></section>
 
 <div id="load">Carregando a cidade…</div>
 <script>
@@ -95,7 +139,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}dt{font-size:14px;co
     await add('js/base.js');
     await loadTextures(p => say(`Carregando a cidade… ${Math.round(p * 100)}%`));
     await add('assets/modelos.js');
-    for (const f of ['dog', 'world', 'audio', 'game']) await add(`js/${f}.js?v=2`);
+    for (const f of ['dog', 'fases', 'world', 'audio', 'game']) await add(`js/${f}.js?v=3`);
     if (!window.jogo) throw new Error('o jogo não iniciou');
   } catch (e) { say('Não consegui abrir o jogo. Confira a internet e recarregue a página.'); console.error(e); }
 })();
